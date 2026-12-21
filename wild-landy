@@ -543,5 +543,7 @@
         ctx.fillStyle = golem.flash > 0 ? "#ffffff" : "#7c8288";
         ctx.beginPath();
         ctx.arc(golem.x, golem.y, golem.radius, 0, Math.PI * 2);
-        ctx.fill();
-      
+        ctx.fill();requestAnimationFrame(cicloPrincipal);
+  </script>
+</body>
+</html>
