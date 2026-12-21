@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WILD LANDY — Protótipo Jogável</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141a16;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f4f7f2;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    .hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .top-bar {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .panel {
+      background: rgba(16, 22, 18, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 12px;
+      padding: 10px 12px;
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+    }
+
+    .title {
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      font-size: 14px;
+      color: #9be564;
+    }
+
+    .stats {
+      font-size: 12px;
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+
+    .controls-hint {
+      font-size: 11px;
+      color: #cfd8cc;
+      margin-top: 6px;
+    }
+
+    .equip-buttons {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    button.small-btn {
+      pointer-events: auto;
+      background: #243328;
+      color: #f4f7f2;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button.small-btn.active {
+      background: #3d6b35;
+      border-color: #9be564;
+    }
+
+    #minimap {
+      width: 108px;
+      height: 108px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      background: rgba(14, 20, 16, 0.85);
+      flex-shrink: 0;
+    }
+
+    #messageBox {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 22, 18, 0.88);
+      border: 1px solid rgba(155, 229, 100, 0.45);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      text-align: center;
+      max-width: 90vw;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #messageBox.show {
+      opacity: 1;
+    }
+
+    /* Controles de toque para celular e iPad */
+    .touch-controls {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #joystickZone {
+      position: absolute;
+      left: 20px;
+      bottom: 24px;
+      width: 124px;
+      height: 124px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      pointer-events: auto;
+    }
+
+    #joystickKnob {
+      position: absolute;
+      left: 38px;
+      top: 38px;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: rgba(155, 229, 100, 0.65);
+      border: 2px solid #ffffff;
+    }
+
+    .action-pad {
+      position: absolute;
+      right: 20px;
+      bottom: 28px;
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      font-weight: 800;
+      font-size: 12px;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    #btnAttack {
+      background: rgba(214, 69, 65, 0.82);
+    }
+
+    #btnInteract {
+      background: rgba(56, 130, 198, 0.82);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="hud">
+    <div class="top-bar">
+      <div class="panel">
+        <div class="title">WILD LANDY — PROTÓTIPO</div>
+        <div class="stats" id="statsText">Vida: 100/100 | Ataque: 18 | FPS: --</div>
+        <div class="equip-buttons">
+          <button class="small-btn active" id="toggleShieldBtn">Escudo: Na mão</button>
+          <button class="small-btn" id="resetBtn">Reiniciar</button>
+        </div>
+        <div class="controls-hint">PC: WASD/Setas mover • Espaço atacar • E interagir | Mobile: Joystick e botões</div>
+      </div>
+      <canvas id="minimap" width="108" height="108"></canvas>
+    </div>
+
+    <div id="messageBox"></div>
+  </div>
+
+  <div class="touch-controls">
+    <div id="joystickZone">
+      <div id="joystickKnob"></div>
+    </div>
+    <div class="action-pad">
+      <button class="touch-btn" id="btnInteract">AGIR (E)</button>
+      <button class="touch-btn" id="btnAttack">ATACAR</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const minimap = document.getElementById("minimap");
+    const mctx = minimap.getContext("2d");
+
+    const statsText = document.getElementById("statsText");
+    const messageBox = document.getElementById("messageBox");
+    const toggleShieldBtn = document.getElementById("toggleShieldBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    const WORLD_SIZE = 1800;
+    let viewW = 0;
+    let viewH = 0;
+    let dpr = 1;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = window.innerWidth;
+      viewH = window.innerHeight;
+      canvas.width = Math.floor(viewW * dpr);
+      canvas.height = Math.floor(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    let msgTimer = null;
+    function showMessage(text) {
+      messageBox.textContent = text;
+      messageBox.classList.add("show");
+      clearTimeout(msgTimer);
+      msgTimer = setTimeout(() => messageBox.classList.remove("show"), 2600);
+    }
+
+    const keys = {};
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (k === " ") {
+        e.preventDefault();
+        triggerAttack();
+      } else if (k === "e") {
+        triggerInteract();
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    // Joystick virtual
+    const joyZone = document.getElementById("joystickZone");
+    const joyKnob = document.getElementById("joystickKnob");
+    let joyActive = false;
+    let joyId = null;
+    let joyVec = { x: 0, y: 0 };
+    const maxRadius = 38;
+
+    function updateJoystick(clientX, clientY) {
+      const rect = joyZone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxRadius) {
+        dx = (dx / dist) * maxRadius;
+        dy = (dy / dist) * maxRadius;
+      }
+      joyKnob.style.left = `${38 + dx}px`;
+      joyKnob.style.top = `${38 + dy}px`;
+      joyVec.x = dx / maxRadius;
+      joyVec.y = dy / maxRadius;
+    }
+
+    joyZone.addEventListener("touchstart", (e) => {
+      const t = e.changedTouches[0];
+      joyActive = true;
+      joyId = t.identifier;
+      updateJoystick(t.clientX, t.clientY);
+    }, { passive: true });
+
+    window.addEventListener("touchmove", (e) => {
+      if (!joyActive) return;
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyId) {
+          updateJoystick(t.clientX, t.clientY);
+        }
+      }
+    }, { passive: true });
+
+    function resetJoystick(e) {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyId) {
+          joyActive = false;
+          joyId = null;
+          joyVec = { x: 0, y: 0 };
+          joyKnob.style.left = "38px";
+          joyKnob.style.top = "38px";
+        }
+      }
+    }
+    window.addEventListener("touchend", resetJoystick);
+    window.addEventListener("touchcancel", resetJoystick);
+
+    document.getElementById("btnAttack").addEventListener("click", triggerAttack);
+    document.getElementById("btnInteract").addEventListener("click", triggerInteract);
+
+    let player, golem, chests, props, attackTimer, attackCooldown, hitFlash;
+
+    function initGame() {
+      player = {
+        x: 900,
+        y: 1180,
+        radius: 18,
+        speed: 220,
+        hp: 100,
+        maxHp: 100,
+        atk: 18,
+        facingX: 0,
+        facingY: -1,
+        shieldOnBack: false,
+        hasUpgradedSword: false
+      };
+
+      golem = {
+        x: 900,
+        y: 650,
+        radius: 34,
+        hp: 160,
+        maxHp: 160,
+        atk: 14,
+        alive: true,
+        attackCooldown: 1.6,
+        windup: 0,
+        flash: 0
+      };
+
+      chests = [
+        { x: 640, y: 1020, opened: false, reward: "Espada de Ferro (+10 Ataque)" },
+        { x: 1180, y: 950, opened: false, reward: "Poção Restauradora (+40 Vida)" }
+      ];
+
+      props = [
+        { x: 520, y: 740, r: 26, type: "tree" },
+        { x: 1260, y: 720, r: 28, type: "tree" },
+        { x: 740, y: 520, r: 24, type: "rock" },
+        { x: 1080, y: 530, r: 24, type: "rock" },
+        { x: 460, y: 1260, r: 26, type: "tree" },
+        { x: 1350, y: 1240, r: 26, type: "tree" }
+      ];
+
+      attackTimer = 0;
+      attackCooldown = 0;
+      hitFlash = 0;
+      updateShieldButton();
+      showMessage("Explore o reino, abra baús e enfrente o Golem de Pedra!");
+    }
+
+    function updateShieldButton() {
+      toggleShieldBtn.textContent = player.shieldOnBack ? "Escudo: Nas costas" : "Escudo: Na mão";
+      toggleShieldBtn.classList.toggle("active", !player.shieldOnBack);
+    }
+
+    toggleShieldBtn.addEventListener("click", () => {
+      player.shieldOnBack = !player.shieldOnBack;
+      updateShieldButton();
+      showMessage(player.shieldOnBack ? "Escudo guardado nas costas." : "Escudo equipado na mão.");
+    });
+
+    resetBtn.addEventListener("click", initGame);
+
+    function triggerAttack() {
+      if (attackCooldown > 0 || player.hp <= 0) return;
+      attackTimer = 0.18;
+      attackCooldown = 0.42;
+
+      if (!golem.alive) return;
+      const reach = 64;
+      const hitX = player.x + player.facingX * 34;
+      const hitY = player.y + player.facingY * 34;
+      const dist = Math.hypot(golem.x - hitX, golem.y - hitY);
+
+      if (dist <= golem.radius + reach * 0.55) {
+        golem.hp = Math.max(0, golem.hp - player.atk);
+        golem.flash = 0.14;
+        if (golem.hp === 0) {
+          golem.alive = false;
+          showMessage("Golem de Pedra derrotado! Núcleo de Pedra obtido!");
+        }
+      }
+    }
+
+    function triggerInteract() {
+      if (player.hp <= 0) return;
+      for (const chest of chests) {
+        if (!chest.opened && Math.hypot(player.x - chest.x, player.y - chest.y) < 58) {
+          chest.opened = true;
+          if (chest.reward.includes("Ataque")) {
+            player.atk += 10;
+            player.hasUpgradedSword = true;
+          } else {
+            player.hp = Math.min(player.maxHp, player.hp + 40);
+          }
+          showMessage(`Baú aberto: ${chest.reward}!`);
+          return;
+        }
+      }
+      showMessage("Nada por perto para interagir.");
+    }
+
+    let lastTime = performance.now();
+    let fps = 60;
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+
+    function update(dt) {
+      fpsAccum += dt;
+      fpsFrames += 1;
+      if (fpsAccum >= 0.4) {
+        fps = Math.round(fpsFrames / fpsAccum);
+        fpsAccum = 0;
+        fpsFrames = 0;
+      }
+
+      if (attackTimer > 0) attackTimer = Math.max(0, attackTimer - dt);
+      if (attackCooldown > 0) attackCooldown = Math.max(0, attackCooldown - dt);
+      if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
+      if (golem.flash > 0) golem.flash = Math.max(0, golem.flash - dt);
+
+      let mx = joyVec.x;
+      let my = joyVec.y;
+      if (keys["w"] || keys["arrowup"]) my -= 1;
+      if (keys["s"] || keys["arrowdown"]) my += 1;
+      if (keys["a"] || keys["arrowleft"]) mx -= 1;
+      if (keys["d"] || keys["arrowright"]) mx += 1;
+
+      const mag = Math.hypot(mx, my);
+      if (mag > 0.05 && player.hp > 0) {
+        const nx = mx / Math.max(1, mag);
+        const ny = my / Math.max(1, mag);
+        player.facingX = nx;
+        player.facingY = ny;
+
+        const nextX = Math.max(player.radius, Math.min(WORLD_SIZE - player.radius, player.x + nx * player.speed * dt));
+        const nextY = Math.max(player.radius, Math.min(WORLD_SIZE - player.radius, player.y + ny * player.speed * dt));
+
+        const blocked = props.some((p) => Math.hypot(nextX - p.x, nextY - p.y) < player.radius + p.r * 0.75);
+        if (!blocked) {
+          player.x = nextX;
+          player.y = nextY;
+        }
+      }
+
+      if (golem.alive && player.hp > 0) {
+        const dx = player.x - golem.x;
+        const dy = player.y - golem.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist < 420 && dist > golem.radius + player.radius + 10) {
+          golem.x += (dx / dist) * 72 * dt;
+          golem.y += (dy / dist) * 72 * dt;
+        }
+
+        golem.attackCooldown -= dt;
+        if (dist <= golem.radius + player.radius + 26 && golem.attackCooldown <= 0) {
+          golem.attackCooldown = 1.8;
+          const damage = player.shieldOnBack ? golem.atk : Math.max(3, Math.round(golem.atk * 0.45));
+          player.hp = Math.max(0, player.hp - damage);
+          hitFlash = 0.2;
+          showMessage(
+            player.shieldOnBack
+              ? `Golem atingiu você (-${damage} HP)! Escudo estava nas costas.`
+              : `Escudo bloqueou parte do golpe (-${damage} HP).`
+          );
+          if (player.hp === 0) {
+            showMessage("Você caiu! Clique em Reiniciar para tentar de novo.");
+          }
+        }
+      }
+
+      statsText.textContent = `Vida: ${player.hp}/${player.maxHp} | Ataque: ${player.atk} | FPS: ${fps}`;
+    }
+
+    function draw() {
+      const camX = player.x - viewW / 2;
+      const camY = player.y - viewH / 2;
+
+      ctx.fillStyle = "#2b4c2e";
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      ctx.save();
+      ctx.translate(-camX, -camY);
+
+      ctx.strokeStyle = "#5c8d52";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(0, 0, WORLD_SIZE, WORLD_SIZE);
+
+      ctx.fillStyle = "rgba(52, 130, 196, 0.45)";
+      ctx.fillRect(0, 1360, WORLD_SIZE, 130);
+
+      for (const p of props) {
+        if (p.type === "tree") {
+          ctx.fillStyle = "#1e3a20";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = "#6e7378";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      for (const c of chests) {
+        ctx.fillStyle = c.opened ? "#6b5a42" : "#e3a82b";
+        ctx.fillRect(c.x - 14, c.y - 10, 28, 20);
+        ctx.strokeStyle = "#2b1d0e";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(c.x - 14, c.y - 10, 28, 20);
+      }
+
+      if (golem.alive) {
+        ctx.fillStyle = golem.flash > 0 ? "#ffffff" : "#7c8288";
+        ctx.beginPath();
+        ctx.arc(golem.x, golem.y, golem.radius, 0, Math.PI * 2);
+        ctx.fill();
+      
